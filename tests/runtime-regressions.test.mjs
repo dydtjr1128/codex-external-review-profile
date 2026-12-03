@@ -27,11 +27,33 @@ test("bundled Claude aliases select current models and retain explicit pins", ()
   assert.equal(claude.defaultTimeoutForModel("claude-fable-5-1"), "60m0s");
 });
 
-test("bundled Antigravity uses current Flash defaults without inventing Claude labels", () => {
-  assert.equal(antigravity.normalizeModel(undefined, "review", false), "Gemini 3.8 Flash (Medium)");
-  assert.equal(antigravity.normalizeModel(undefined, "adversarial-review", false), "Gemini 3.8 Flash (High)");
-  assert.equal(antigravity.normalizeModel("gemini-3.5-flash-medium", "review", false), "Gemini 3.5 Flash (Medium)");
-  assert.equal(antigravity.normalizeModel("opus", "review", false), "Claude Opus 4.6 (Thinking)");
+test("bundled Antigravity selects current defaults and preserves explicit model pins", () => {
+  for (const command of ["review", "rescue", "setup"]) {
+    assert.equal(antigravity.normalizeModel(undefined, command, false), "gemini-4-hydrogen-medium");
+  }
+  assert.equal(antigravity.normalizeModel(undefined, "adversarial-review", false), "gemini-4-hydrogen-high");
+  assert.equal(antigravity.normalizeModel(undefined, "review", true), "gemini-4-neon-xhigh");
+  for (const [alias, expected] of [
+    ["flash", "gemini-4-hydrogen-medium"],
+    ["flash-high", "gemini-4-hydrogen-high"],
+    ["pro", "gemini-4-carbon-high"],
+    ["pro-low", "gemini-4-carbon-low"],
+    ["hydrogen-xhigh", "gemini-4-hydrogen-xhigh"],
+    ["neon-xhigh", "gemini-4-neon-xhigh"],
+    ["carbon", "gemini-4-carbon-medium"],
+    ["sonnet", "claude-sonnet-5-5-medium"],
+    ["opus", "claude-opus-5-5-medium"],
+    ["opus5.5", "claude-opus-5-5-medium"],
+    ["gemini-3.5-flash-medium", "Gemini 3.5 Flash (Medium)"],
+    ["gemini-3.8-flash-high", "Gemini 3.8 Flash (High)"],
+    ["gemini-3.1-pro-low", "Gemini 3.1 Pro (Low)"],
+    ["claude-opus-4-6", "Claude Opus 4.6 (Thinking)"],
+    ["claude-opus-5-5", "claude-opus-5-5"],
+    ["claude-sonnet-5-5-high", "claude-sonnet-5-5-high"],
+    ["custom-model", "custom-model"],
+  ]) {
+    assert.equal(antigravity.normalizeModel(alias, "review", false), expected, alias);
+  }
 });
 
 test("bundled Antigravity never accepts an unrelated transcript for empty stdout", () => {

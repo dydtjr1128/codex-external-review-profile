@@ -130,7 +130,17 @@ For an explicitly requested Claude rescue fix, use `rescue --allow-edits`. This 
 
 Both setup commands share one deadline across version and smoke probes and skip smoke after a failed version probe or exhausted budget. Claude defaults to two minutes (`--timeout`), Antigravity to one minute (`--print-timeout`). Unknown, conflicting, and unsupported command options fail before provider execution.
 
-Antigravity accepts only stdout from the current invocation. Empty output is a failed result even with exit code 0; unrelated or stale transcripts are never reused. Its Flash defaults now use Gemini 3.8 from the `agy models` catalog rechecked on 2026-10-12. Explicit Gemini 3.5 aliases remain pinned; Antigravity's Claude labels follow its own catalog, not Claude Bridge's API IDs.
+Antigravity accepts only stdout from the current invocation. Empty output is a failed result even with exit code 0; unrelated or stale transcripts are never reused.
+
+| Antigravity Bridge command | Model |
+| --- | --- |
+| `review`, `rescue`, `setup` | Gemini 4 Hydrogen Medium (`gemini-4-hydrogen-medium`) |
+| `adversarial-review` | Gemini 4 Hydrogen High (`gemini-4-hydrogen-high`) |
+| Explicit `--deep` | Gemini 4 Neon XHigh (`gemini-4-neon-xhigh`) |
+
+Hydrogen is available on all plans. Carbon and Neon require an eligible plan. For an account without Neon, `--model hydrogen-xhigh` explicitly selects Hydrogen at Extra High effort. See [Google's Antigravity model catalog](https://antigravity.google/docs/models) and the [Antigravity CLI reference for headless mode](https://antigravity.google/docs/cli/headless/).
+
+`--model` accepts Antigravity model identifiers and bridge aliases. The `hydrogen`, `neon`, and `carbon` aliases select Medium effort and accept suffixes such as `-high`. The legacy `flash` and `pro` shortcuts now select Hydrogen Medium and Carbon High, respectively. `sonnet` and `opus` select Claude 5.5 at Medium effort. Older versioned aliases still resolve to their original models. `agy models` lists the models available to the signed-in account. See [Claude model identifiers in Antigravity](https://antigravity.google/docs/enterprise).
 
 To extend one run beyond its default budget, pass a duration explicitly:
 
