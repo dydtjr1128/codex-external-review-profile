@@ -83,7 +83,7 @@ Do not choose a provider from a generic review or investigation request. The use
 - Program execution: tests, builds, package managers, scripts, servers, applications, CI, deployment, release, and workflow automation require a separate explicit user request; review or investigation alone is not permission.
 - Static inspection: read-only repository commands needed to obtain the requested scope are allowed, including `git diff`, `git status`, `git show`, `git log`, `git blame`, and `git ls-files`; they must not modify repository state.
 
-Give Claude Bridge one attempt bounded to fifteen minutes (`15m0s`), forty-five minutes (`45m0s`) when the selected model name contains `opus`, or sixty minutes (`60m0s`) when it contains `fable`. Give Antigravity Bridge one attempt bounded to fifteen minutes (`15m0s`), or forty-five minutes (`45m0s`) for Neon XHigh selected by `--deep` or by name. An explicit timeout always overrides the model default. If time or evidence is insufficient, return the supported findings and state the remaining gap without retrying, adding a reviewer, expanding scope, or switching to a deeper model.
+Give each selected bridge one attempt. The maximum wait is `25m0s` for `review` and `rescue`, or `45m0s` for `adversarial-review` and any run with `--deep`. An explicit timeout overrides that limit for one attempt. If time or evidence is insufficient, return the supported findings and state the remaining gap without retrying, adding a reviewer, expanding scope, or switching to a deeper model.
 
 Keep the pass focused: start with the exact diff or named files, inspect only directly relevant dependencies needed to support a concrete finding, and report uncertainty instead of performing repository-wide discovery, recursively following references, or pursuing speculative context.
 
@@ -134,11 +134,11 @@ Claude Bridge runs Claude Code with `--safe-mode` and explicit MCP, slash-comman
 
 Use `--model` with an alias or a full [Anthropic model ID](https://platform.claude.com/docs/en/models/overview). Versioned choices such as `sonnet5.5`, `opus5.5`, `fable5.1`, `sonnet5`, `opus5`, `fable5` and `opus4.8` stay pinned. The bridge passes `haiku` and unknown IDs through to Claude Code.
 
-Claude Code's [model aliases](https://code.claude.com/docs/en/model-config#model-aliases) can resolve to different versions depending on the account and provider. Use `--model cli:sonnet`, `cli:opus`, `cli:fable` or `cli:haiku` to let Claude Code resolve that family for one run. For example, `--model opus` requests Opus 5.6, `--model "Claude Opus 5.5"` pins 5.5 and `--model cli:opus` forwards `opus`. All three keep the 45-minute Opus timeout. The bridge never retries with a different version.
+Claude Code's [model aliases](https://code.claude.com/docs/en/model-config#model-aliases) can resolve to different versions depending on the account and provider. Use `--model cli:sonnet`, `cli:opus`, `cli:fable` or `cli:haiku` to let Claude Code resolve that family for one run. For example, `--model opus` requests Opus 5.6, `--model "Claude Opus 5.5"` pins 5.5 and `--model cli:opus` forwards `opus`. All three keep the time limit for the selected command. The bridge never retries with a different version.
 
 Other explicit version shortcuts include `opus4.7`, `opus4.6`, `haiku4.5`, `mythos5.2` and `mythos5.1`. Check model access for your account before selecting a restricted model.
 
-Use `--effort` with `low`, `medium`, `high`, `xhigh` or `max` to override the [reasoning effort](https://code.claude.com/docs/en/model-config#adjust-effort-level) for one run. The bridge checks `--effort` first, then `--deep`, then the command default. For example, `adversarial-review --deep` uses `xhigh` with the same 45-minute Opus timeout. Ordinary review and rescue leave effort to Claude Code unless you pass `--deep` or `--effort`. Choosing `--model opus` or `--model opus5.6` by itself changes only the model. The `CLAUDE_CODE_EFFORT_LEVEL` environment variable takes precedence in Claude Code, and organizational limits can cap the level.
+Use `--effort` with `low`, `medium`, `high`, `xhigh` or `max` to override the [reasoning effort](https://code.claude.com/docs/en/model-config#adjust-effort-level) for one run. The bridge checks `--effort` first, then `--deep`, then the command default. For example, `adversarial-review --deep` uses `xhigh` with the same 45-minute adversarial review limit. Ordinary review and rescue leave effort to Claude Code unless you pass `--deep` or `--effort`. Choosing `--model opus` or `--model opus5.6` by itself changes only the model. The `CLAUDE_CODE_EFFORT_LEVEL` environment variable takes precedence in Claude Code, and organizational limits can cap the level.
 
 For an explicitly requested Claude rescue fix, use `rescue --allow-edits`. This enables and permits the built-in Edit and Write tools; ordinary rescue calls remain investigation-only, and review commands reject the flag. Shell writes and executable validation are not authorized by this flag.
 
@@ -172,7 +172,7 @@ node .\scripts\claude-bridge.mjs review --model sonnet --timeout 90m0s
 node .\scripts\antigravity-bridge.mjs review --print-timeout 30m0s
 ```
 
-Both bridges default to 15 minutes for review, adversarial review and rescue. Claude allows 45 minutes for Opus and 60 minutes for Fable. Antigravity allows 45 minutes for Neon XHigh whether selected with `--deep` or by model name. Explicit durations may be shorter or longer and replace the default in both the process hard limit and provider prompt. Supported units are `m`, `s`, `ms`, or combinations such as `7m30s`. The override applies to one attempt.
+The maximum wait is `25m0s` for `review` and `rescue`, or `45m0s` for `adversarial-review` and any run with `--deep`. Both bridges return as soon as the provider finishes. Choosing a model with `--model` keeps the command’s time limit. Explicit durations may be shorter or longer and replace the default in both the process hard limit and provider prompt. Supported units are `m`, `s`, `ms`, or combinations such as `7m30s`. The override applies to one attempt.
 
 ## Review Handling
 

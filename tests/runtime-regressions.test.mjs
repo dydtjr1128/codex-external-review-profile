@@ -32,8 +32,6 @@ test("bundled Claude aliases select current models and retain explicit pins", ()
     assert.equal(claude.normalizeModel(alias, "review", false), expected);
   }
   assert.equal(claude.normalizeModel(undefined, "rescue", true), "claude-opus-5-6");
-  assert.equal(claude.defaultTimeoutForModel("claude-opus-5-6"), "45m0s");
-  assert.equal(claude.defaultTimeoutForModel("claude-fable-5-2"), "60m0s");
 });
 
 test("Claude can delegate a family alias to the CLI without overriding the bridge pins", () => {
@@ -200,7 +198,7 @@ test("bundled rescue prompt reflects explicit edit authorization", () => {
     assert.equal(result.status, 0, result.stderr);
     const payload = JSON.parse(result.stdout);
     assert.equal(payload.model, "claude-fable-5-2");
-    assert.equal(payload.timeout, "60m0s");
+    assert.equal(payload.timeout, "25m0s");
     assert.doesNotMatch(payload.prompt, /\{\{[A-Z_]+\}\}/);
     assert.match(payload.prompt, allowEdits ? /Use Edit and Write only within/ : /Do not edit files\. This run is investigation/);
   }
@@ -223,17 +221,17 @@ test("Claude arguments forward only the selected effort level", () => {
 test("Claude effort overrides take precedence over deep and adversarial defaults", () => {
   const dryRun = (command, ...flags) => invoke("claude", command, "--dry-run", "--json", ...flags);
   for (const [command, flags, model, timeout, effort] of [
-    ["review", [], "claude-sonnet-5-6", "15m0s", undefined],
-    ["rescue", [], "claude-sonnet-5-6", "15m0s", undefined],
-    ["review", ["--model", "opus"], "claude-opus-5-6", "45m0s", undefined],
-    ["review", ["--model", "cli:opus"], "opus", "45m0s", undefined],
-    ["rescue", ["--model", "cli:fable"], "fable", "60m0s", undefined],
-    ["adversarial-review", ["--model", "cli:sonnet"], "sonnet", "15m0s", "high"],
+    ["review", [], "claude-sonnet-5-6", "25m0s", undefined],
+    ["rescue", [], "claude-sonnet-5-6", "25m0s", undefined],
+    ["review", ["--model", "opus"], "claude-opus-5-6", "25m0s", undefined],
+    ["review", ["--model", "cli:opus"], "opus", "25m0s", undefined],
+    ["rescue", ["--model", "cli:fable"], "fable", "25m0s", undefined],
+    ["adversarial-review", ["--model", "cli:sonnet"], "sonnet", "45m0s", "high"],
     ["review", ["--deep"], "claude-opus-5-6", "45m0s", "xhigh"],
     ["rescue", ["--deep"], "claude-opus-5-6", "45m0s", "xhigh"],
     ["adversarial-review", [], "claude-opus-5-6", "45m0s", "high"],
     ["adversarial-review", ["--deep"], "claude-opus-5-6", "45m0s", "xhigh"],
-    ["adversarial-review", ["--model", "sonnet"], "claude-sonnet-5-6", "15m0s", "high"],
+    ["adversarial-review", ["--model", "sonnet"], "claude-sonnet-5-6", "45m0s", "high"],
     ["adversarial-review", ["--effort", "low"], "claude-opus-5-6", "45m0s", "low"],
     ["adversarial-review", ["--deep", "--effort", "max", "--timeout", "8m"], "claude-opus-5-6", "8m", "max"],
   ]) {
@@ -252,9 +250,10 @@ test("Claude effort overrides take precedence over deep and adversarial defaults
 
 test("Claude review timeout defaults and explicit overrides reach rendered prompts", () => {
   for (const [command, model, defaultTimeout] of [
-    ["review", "sonnet", "15m0s"],
+    ["review", "sonnet", "25m0s"],
     ["adversarial-review", "opus", "45m0s"],
-    ["rescue", "fable", "60m0s"],
+    ["adversarial-review", "fable", "45m0s"],
+    ["rescue", "fable", "25m0s"],
   ]) {
     for (const explicitTimeout of [undefined, "7m30s", "90m0s"]) {
       const expected = explicitTimeout ?? defaultTimeout;
@@ -283,12 +282,14 @@ test("Antigravity setup keeps its own one-minute deadline even for Neon XHigh", 
 });
 
 test("Antigravity selected timeout reaches every bundled provider prompt", () => {
-  for (const command of ["review", "adversarial-review", "rescue"]) {
+  for (const [command, standard] of [
+    ["review", "25m0s"], ["adversarial-review", "45m0s"], ["rescue", "25m0s"],
+  ]) {
     for (const [flags, expected] of [
-      [[], "15m0s"],
+      [[], standard],
       [["--deep"], "45m0s"],
-      [["--model", "neon-xhigh"], "45m0s"],
-      [["--model", "helium-xhigh"], "15m0s"],
+      [["--model", "neon-xhigh"], standard],
+      [["--model", "helium-xhigh"], standard],
       [["--print-timeout", "30m0s"], "30m0s"],
       [["--deep", "--print-timeout", "30s"], "30s"],
     ]) {

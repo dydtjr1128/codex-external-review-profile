@@ -83,43 +83,28 @@ test("both helpers default to the complete uncommitted scope", async () => {
   assert.equal(antigravity.DEFAULT_REVIEW_SCOPE, expected);
 });
 
-test("Claude review timeouts scale for slower models", async () => {
-  const bridgePath = path.join(root, "scripts", "claude-bridge.mjs");
-  const bridge = await import(`${pathToFileURL(bridgePath).href}?timeout-policy`);
-
-  assert.equal(bridge.CLAUDE_DEFAULT_TIMEOUT, "15m0s");
-  assert.equal(bridge.defaultTimeoutForModel("claude-sonnet-5-6"), "15m0s");
-  assert.equal(bridge.defaultTimeoutForModel("claude-opus-5"), "45m0s");
-  assert.equal(bridge.defaultTimeoutForModel("claude-opus-4-8"), "45m0s");
-  assert.equal(bridge.defaultTimeoutForModel("team-fable-reviewer"), "60m0s");
-
-  for (const relativePath of [
-    "skills/claude-review/SKILL.md",
-    "skills/claude-adversarial-review/SKILL.md",
-    "skills/claude-rescue/SKILL.md",
-    "prompts/claude/review.md",
-    "prompts/claude/adversarial-review.md",
-    "prompts/claude/rescue.md",
-  ]) {
-    const content = readFileSync(path.join(root, relativePath), "utf8");
-    assert.match(content, /fifteen minutes|15m0s|\{\{TIMEOUT\}\}/i, relativePath);
-    assert.doesNotMatch(content, /within five minutes|default is `5m0s`|`5m0s` default/i, relativePath);
+test("both bridges use the same maximum wait for each review mode", async () => {
+  for (const provider of ["claude", "antigravity"]) {
+    const bridge = await import(`../scripts/${provider}-bridge.mjs`);
+    for (const [command, expected] of [
+      ["review", "25m0s"], ["rescue", "25m0s"], ["adversarial-review", "45m0s"],
+    ]) {
+      assert.equal(bridge.defaultReviewTimeout(command), expected);
+      assert.equal(bridge.defaultReviewTimeout(command, true), "45m0s");
+      const prompt = readFileSync(path.join(root, "prompts", provider, `${command}.md`), "utf8");
+      assert.match(prompt, /\{\{TIMEOUT\}\}/);
+    }
   }
 });
 
-test("Antigravity review deadlines agree across skills, policy and plugin prompts", async () => {
-  const bridge = await import("../scripts/antigravity-bridge.mjs");
-  const standard = bridge.defaultTimeoutForModel(bridge.normalizeModel(undefined, "review", false));
-  const deep = bridge.defaultTimeoutForModel(bridge.normalizeModel(undefined, "review", true));
-  assert.equal(standard, "15m0s");
-  assert.equal(deep, "45m0s");
+test("review deadlines agree across skills, policy and plugin prompts", () => {
   for (const file of [
     "README.md", "AGENTS.md", "CLAUDE.md", ".codex-plugin/plugin.json",
-    ...skillNames.filter(name => name.startsWith("antigravity-")).map(name => `skills/${name}/SKILL.md`),
+    ...skillNames.map(name => `skills/${name}/SKILL.md`),
   ]) {
     const text = readFileSync(path.join(root, file), "utf8");
-    assert.ok(text.includes(standard) && text.includes(deep) && text.includes("Neon XHigh"), file);
-    assert.doesNotMatch(text, /\b5m0s\b|\sfive minutes\b/i, file);
+    assert.match(text, /25m0s.*review.*rescue.*45m0s.*adversarial[- ]review.*deep/i, file);
+    assert.doesNotMatch(text, /\b(?:5|15|60)m0s\b|\s(?:five|fifteen|sixty) minutes\b/i, file);
   }
 });
 
