@@ -31,7 +31,7 @@ Provider details live in the submodule READMEs:
 ## Requirements
 
 - Codex with local plugin support.
-- Claude Code CLI installed and available as `claude`.
+- Claude Code CLI available as `claude`. Use [v2.1.354 or later](https://code.claude.com/docs/en/model-config#model-aliases) for Sonnet and Opus 5.6.
 - Antigravity CLI installed and available as `agy` only when Antigravity reviews are requested.
 - Git submodules initialized for local helper-script use.
 
@@ -78,12 +78,12 @@ Do not install the two provider submodules separately. Start a new Codex task af
 Do not choose a provider from a generic review or investigation request. The user must explicitly select Claude Bridge, Antigravity Bridge, or both.
 
 - Provider selection: every provider is an explicit opt-in.
-- Model depth: `--deep` or any deeper model is an explicit opt-in.
+- A request for Claude adversarial review selects Opus with `high` effort by default. Use `--deep` or override effort only on explicit request.
 - Additional work: retries, extra passes, and additional reviewers require a new explicit request.
 - Program execution: tests, builds, package managers, scripts, servers, applications, CI, deployment, release, and workflow automation require a separate explicit user request; review or investigation alone is not permission.
 - Static inspection: read-only repository commands needed to obtain the requested scope are allowed, including `git diff`, `git status`, `git show`, `git log`, `git blame`, and `git ls-files`; they must not modify repository state.
 
-Give Claude Bridge one attempt bounded to fifteen minutes (`15m0s`), forty-five minutes (`45m0s`) when the selected model name contains `opus`, or sixty minutes (`60m0s`) when it contains `fable`. Give Antigravity Bridge one attempt bounded to five minutes (`5m0s`). An explicit timeout always overrides the model default. If time or evidence is insufficient, return the supported findings and state the remaining gap without retrying, adding a reviewer, expanding scope, or switching to a deeper model.
+Give Claude Bridge one attempt bounded to fifteen minutes (`15m0s`), forty-five minutes (`45m0s`) when the selected model name contains `opus`, or sixty minutes (`60m0s`) when it contains `fable`. Give Antigravity Bridge one attempt bounded to fifteen minutes (`15m0s`), or forty-five minutes (`45m0s`) for Neon XHigh selected by `--deep` or by name. An explicit timeout always overrides the model default. If time or evidence is insufficient, return the supported findings and state the remaining gap without retrying, adding a reviewer, expanding scope, or switching to a deeper model.
 
 Keep the pass focused: start with the exact diff or named files, inspect only directly relevant dependencies needed to support a concrete finding, and report uncertainty instead of performing repository-wide discovery, recursively following references, or pursuing speculative context.
 
@@ -124,7 +124,21 @@ Both helpers capture prompts, logs, raw output, and normalized results under the
 
 Claude Bridge runs Claude Code with `--safe-mode` and explicit MCP, slash-command, and Chrome exclusions. It preserves normal authentication while preventing project customizations from inflating review startup or context. By default, built-in tools are limited to `Read`, `Glob`, `Grep`, and `Bash`, and `dontAsk` permission mode makes unavailable operations fail instead of pausing for approval. Organization-managed policy may still apply.
 
-When Opus is explicitly selected, `--model opus`, `opus5.5`, and `--deep` resolve to `claude-opus-5-5`. Explicit `--model fable` or `fable5.1` selects `claude-fable-5-1`. Versioned `opus5`, `fable5`, and `opus4.8` aliases preserve their original models. The default and unversioned `sonnet` alias now use Sonnet 5.5 (`claude-sonnet-5-5`); explicit `sonnet5` and `claude-sonnet-5` stay pinned to Sonnet 5; Fable requires explicit selection. Model IDs follow the [Anthropic reference](https://platform.claude.com/docs/en/models/overview).
+| Claude Bridge selection | Model |
+| --- | --- |
+| `review`, `rescue`, `setup`, `sonnet`, `sonnet5.6` | Sonnet 5.6 (`claude-sonnet-5-6`) |
+| `adversarial-review` | Opus 5.6 (`claude-opus-5-6`) with `high` effort |
+| Explicit `--deep` on any review or rescue | Opus 5.6 (`claude-opus-5-6`) with `xhigh` effort |
+| Explicit `fable`, `fable5.2` | Fable 5.2 (`claude-fable-5-2`) |
+| Explicit `haiku5.5` | Haiku 5.5 (`claude-haiku-5-5`) |
+
+Use `--model` with an alias or a full [Anthropic model ID](https://platform.claude.com/docs/en/models/overview). Versioned choices such as `sonnet5.5`, `opus5.5`, `fable5.1`, `sonnet5`, `opus5`, `fable5` and `opus4.8` stay pinned. The bridge passes `haiku` and unknown IDs through to Claude Code.
+
+Claude Code's [model aliases](https://code.claude.com/docs/en/model-config#model-aliases) can resolve to different versions depending on the account and provider. Use `--model cli:sonnet`, `cli:opus`, `cli:fable` or `cli:haiku` to let Claude Code resolve that family for one run. For example, `--model opus` requests Opus 5.6, `--model "Claude Opus 5.5"` pins 5.5 and `--model cli:opus` forwards `opus`. All three keep the 45-minute Opus timeout. The bridge never retries with a different version.
+
+Other explicit version shortcuts include `opus4.7`, `opus4.6`, `haiku4.5`, `mythos5.2` and `mythos5.1`. Check model access for your account before selecting a restricted model.
+
+Use `--effort` with `low`, `medium`, `high`, `xhigh` or `max` to override the [reasoning effort](https://code.claude.com/docs/en/model-config#adjust-effort-level) for one run. The bridge checks `--effort` first, then `--deep`, then the command default. For example, `adversarial-review --deep` uses `xhigh` with the same 45-minute Opus timeout. Ordinary review and rescue leave effort to Claude Code unless you pass `--deep` or `--effort`. Choosing `--model opus` or `--model opus5.6` by itself changes only the model. The `CLAUDE_CODE_EFFORT_LEVEL` environment variable takes precedence in Claude Code, and organizational limits can cap the level.
 
 For an explicitly requested Claude rescue fix, use `rescue --allow-edits`. This enables and permits the built-in Edit and Write tools; ordinary rescue calls remain investigation-only, and review commands reject the flag. Shell writes and executable validation are not authorized by this flag.
 
@@ -134,22 +148,31 @@ Antigravity accepts only stdout from the current invocation. Empty output is a f
 
 | Antigravity Bridge command | Model |
 | --- | --- |
-| `review`, `rescue`, `setup` | Gemini 4 Hydrogen Medium (`gemini-4-hydrogen-medium`) |
-| `adversarial-review` | Gemini 4 Hydrogen High (`gemini-4-hydrogen-high`) |
-| Explicit `--deep` | Gemini 4 Neon XHigh (`gemini-4-neon-xhigh`) |
+| `review`, `rescue`, `setup` | Gemini Helium Medium (`gemini-helium-medium`) |
+| `adversarial-review` | Gemini Helium High (`gemini-helium-high`) |
+| Explicit `--deep` | Gemini Neon XHigh (`gemini-4-neon-xhigh`) |
 
-Hydrogen is available on all plans. Carbon and Neon require an eligible plan. For an account without Neon, `--model hydrogen-xhigh` explicitly selects Hydrogen at Extra High effort. See [Google's Antigravity model catalog](https://antigravity.google/docs/models) and the [Antigravity CLI reference for headless mode](https://antigravity.google/docs/cli/headless/).
+Helium is available on all plans. Neon and Carbon require an eligible plan. If Neon is unavailable, you can explicitly choose `--model helium-xhigh`. The bridge never switches models automatically. Check `agy models` for your account or see [Google's model catalog](https://antigravity.google/docs/models/) and [headless CLI model IDs](https://antigravity.google/docs/cli/headless/).
 
-`--model` accepts Antigravity model identifiers and bridge aliases. The `hydrogen`, `neon`, and `carbon` aliases select Medium effort and accept suffixes such as `-high`. The legacy `flash` and `pro` shortcuts now select Hydrogen Medium and Carbon High, respectively. `sonnet` and `opus` select Claude 5.5 at Medium effort. Older versioned aliases still resolve to their original models. `agy models` lists the models available to the signed-in account. See [Claude model identifiers in Antigravity](https://antigravity.google/docs/enterprise).
+Use `--model` with an ID from `agy models`, a quoted display name or a shortcut. For example, `"Gemini Neon (High)"` and `neon-high` both select `gemini-4-neon-high`. Use Orchestrator only when the user explicitly requests that planner and executor workflow.
+
+| Antigravity shortcut | Model | Default effort | Available suffixes |
+| --- | --- | --- | --- |
+| `helium`, `flash` | Gemini Helium | Medium | `-low`, `-medium`, `-high`, `-xhigh` |
+| `hydrogen`, `neon` | Gemini Hydrogen, Gemini Neon respectively | Medium | `-low`, `-medium`, `-high`, `-xhigh` |
+| `carbon`, `pro` | Gemini Carbon | Medium for `carbon`, High for `pro` | `-low`, `-medium`, `-high` |
+| `sonnet`, `opus` | Claude Sonnet 5.5, Claude Opus 5.5 respectively | Medium | `-low`, `-medium`, `-high` |
+
+Explicit versioned Flash aliases retain their original models. To inspect the requested model and timeout locally, add `--dry-run --json` to a review or rescue command. This does not check account access.
 
 To extend one run beyond its default budget, pass a duration explicitly:
 
 ```powershell
 node .\scripts\claude-bridge.mjs review --model sonnet --timeout 90m0s
-node .\scripts\antigravity-bridge.mjs review --print-timeout 15m0s
+node .\scripts\antigravity-bridge.mjs review --print-timeout 30m0s
 ```
 
-Claude defaults are 15 minutes for standard models, 45 minutes for Opus, and 60 minutes for Fable. Antigravity defaults to five minutes. Explicit durations may be shorter or longer and replace the default in both the process hard limit and provider prompt. Supported units are `m`, `s`, `ms`, or combinations such as `7m30s`. The override applies to one attempt.
+Both bridges default to 15 minutes for review, adversarial review and rescue. Claude allows 45 minutes for Opus and 60 minutes for Fable. Antigravity allows 45 minutes for Neon XHigh whether selected with `--deep` or by model name. Explicit durations may be shorter or longer and replace the default in both the process hard limit and provider prompt. Supported units are `m`, `s`, `ms`, or combinations such as `7m30s`. The override applies to one attempt.
 
 ## Review Handling
 

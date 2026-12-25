@@ -83,12 +83,12 @@ test("both helpers default to the complete uncommitted scope", async () => {
   assert.equal(antigravity.DEFAULT_REVIEW_SCOPE, expected);
 });
 
-test("Claude review timeouts scale for slower models without changing Antigravity", async () => {
+test("Claude review timeouts scale for slower models", async () => {
   const bridgePath = path.join(root, "scripts", "claude-bridge.mjs");
   const bridge = await import(`${pathToFileURL(bridgePath).href}?timeout-policy`);
 
   assert.equal(bridge.CLAUDE_DEFAULT_TIMEOUT, "15m0s");
-  assert.equal(bridge.defaultTimeoutForModel("claude-sonnet-5-5"), "15m0s");
+  assert.equal(bridge.defaultTimeoutForModel("claude-sonnet-5-6"), "15m0s");
   assert.equal(bridge.defaultTimeoutForModel("claude-opus-5"), "45m0s");
   assert.equal(bridge.defaultTimeoutForModel("claude-opus-4-8"), "45m0s");
   assert.equal(bridge.defaultTimeoutForModel("team-fable-reviewer"), "60m0s");
@@ -105,33 +105,45 @@ test("Claude review timeouts scale for slower models without changing Antigravit
     assert.match(content, /fifteen minutes|15m0s|\{\{TIMEOUT\}\}/i, relativePath);
     assert.doesNotMatch(content, /within five minutes|default is `5m0s`|`5m0s` default/i, relativePath);
   }
-
-  const antigravity = readFileSync(
-    path.join(root, "scripts", "antigravity-bridge.mjs"),
-    "utf8",
-  );
-  assert.match(antigravity, /5m0s/);
 });
 
-test("Claude helper preserves Opus 5 pins and maps deep mode to Opus 5.5", async () => {
+test("Antigravity review deadlines agree across skills, policy and plugin prompts", async () => {
+  const bridge = await import("../scripts/antigravity-bridge.mjs");
+  const standard = bridge.defaultTimeoutForModel(bridge.normalizeModel(undefined, "review", false));
+  const deep = bridge.defaultTimeoutForModel(bridge.normalizeModel(undefined, "review", true));
+  assert.equal(standard, "15m0s");
+  assert.equal(deep, "45m0s");
+  for (const file of [
+    "README.md", "AGENTS.md", "CLAUDE.md", ".codex-plugin/plugin.json",
+    ...skillNames.filter(name => name.startsWith("antigravity-")).map(name => `skills/${name}/SKILL.md`),
+  ]) {
+    const text = readFileSync(path.join(root, file), "utf8");
+    assert.ok(text.includes(standard) && text.includes(deep) && text.includes("Neon XHigh"), file);
+    assert.doesNotMatch(text, /\b5m0s\b|\sfive minutes\b/i, file);
+  }
+});
+
+test("Claude helper preserves Opus 5 pins and maps deep mode to Opus 5.6", async () => {
   const bridgePath = path.join(root, "scripts", "claude-bridge.mjs");
   const bridge = await import(`${pathToFileURL(bridgePath).href}?opus-5-policy`);
 
   for (const model of ["opus5", "opus-5", "opus 5", "claude-opus-5"]) {
     assert.equal(bridge.normalizeModel(model, "review", false), "claude-opus-5", model);
   }
-  assert.equal(bridge.normalizeModel(undefined, "review", true), "claude-opus-5-5");
+  assert.equal(bridge.normalizeModel(undefined, "review", true), "claude-opus-5-6");
   for (const model of ["opus4.8", "opus 4.8", "claude-opus-4-8", "CLAUDE-OPUS-4-8"]) {
     assert.equal(bridge.normalizeModel(model, "review", false), "claude-opus-4-8", model);
   }
 });
 
-test("Claude review commands default to Sonnet 5.5 without explicit deep mode", async () => {
+test("Claude defaults to Opus 5.6 for adversarial review and Sonnet 5.6 for review and rescue", async () => {
   const bridgePath = path.join(root, "scripts", "claude-bridge.mjs");
   const bridge = await import(`${pathToFileURL(bridgePath).href}?default-model-policy`);
 
-  assert.equal(bridge.normalizeModel(undefined, "review", false), "claude-sonnet-5-5");
-  assert.equal(bridge.normalizeModel(undefined, "adversarial-review", false), "claude-sonnet-5-5");
+  assert.equal(bridge.normalizeModel(undefined, "review", false), "claude-sonnet-5-6");
+  assert.equal(bridge.normalizeModel(undefined, "adversarial-review", false), "claude-opus-5-6");
+  assert.equal(bridge.normalizeModel("sonnet", "adversarial-review", false), "claude-sonnet-5-6");
+  assert.equal(bridge.normalizeModel(undefined, "rescue", false), "claude-sonnet-5-6");
 });
 
 test("Claude runs reviews with isolated read-only-oriented parameters", async () => {
@@ -141,7 +153,7 @@ test("Claude runs reviews with isolated read-only-oriented parameters", async ()
   assert.equal(bridge.CLAUDE_SETUP_TIMEOUT, "2m0s");
   assert.equal(bridge.CLAUDE_REVIEW_TOOLS, "Read,Glob,Grep,Bash");
   assert.deepEqual(bridge.buildClaudeArgs("review this diff", {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     outputFormat: "json",
   }), [
     "--safe-mode",
@@ -155,7 +167,7 @@ test("Claude runs reviews with isolated read-only-oriented parameters", async ()
     "-p",
     "review this diff",
     "--model",
-    "claude-sonnet-5-5",
+    "claude-sonnet-5-6",
     "--output-format",
     "json",
     "--no-session-persistence",
